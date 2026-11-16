@@ -7,7 +7,7 @@ import {
 import { env } from "../config/env.js";
 import { HttpError } from "./http-error.js";
 
-export type ImageType = "image/jpeg" | "image/png" | "image/webp";
+export type ImageType = "image/jpeg" | "image/png" | "image/webp" ;
 
 let client: S3Client | undefined;
 
