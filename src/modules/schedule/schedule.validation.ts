@@ -1,0 +1,115 @@
+import { z } from "zod";
+
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+export const workDateSchema = z
+  .string()
+  .regex(datePattern, "Tanggal harus menggunakan format YYYY-MM-DD.")
+  .refine((value) => {
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  }, "Tanggal tidak valid.");
+
+const dateRangeFields = {
+  startDate: workDateSchema,
+  endDate: workDateSchema,
+};
+
+function validateDateRange(
+  value: { startDate: string; endDate: string },
+  context: z.RefinementCtx,
+) {
+  if (value.startDate > value.endDate) {
+    context.addIssue({
+      code: "custom",
+      path: ["endDate"],
+      message: "endDate tidak boleh lebih awal dari startDate.",
+    });
+  }
+}
+
+export const scheduleQuerySchema = z
+  .object({
+    ...dateRangeFields,
+    employeeId: z.string().trim().min(1).optional(),
+    shiftId: z.string().trim().min(1).optional(),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict()
+  .superRefine(validateDateRange);
+
+export const myScheduleQuerySchema = z
+  .object(dateRangeFields)
+  .strict()
+  .superRefine(validateDateRange);
+
+export const createScheduleSchema = z
+  .object({
+    employeeId: z.string().trim().min(1),
+    shiftId: z.string().trim().min(1),
+    workDate: workDateSchema,
+  })
+  .strict();
+
+export const bulkScheduleSchema = z
+  .object({
+    employeeIds: z.array(z.string().trim().min(1)).min(1).max(500),
+    shiftId: z.string().trim().min(1),
+    workDate: workDateSchema,
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (new Set(value.employeeIds).size !== value.employeeIds.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["employeeIds"],
+        message: "employeeIds tidak boleh duplikat.",
+      });
+    }
+  });
+
+export const updateScheduleSchema = z
+  .object({
+    employeeId: z.string().trim().min(1).optional(),
+    shiftId: z.string().trim().min(1).optional(),
+    workDate: workDateSchema.optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "Minimal satu field harus diubah.",
+  });
+
+export const unscheduledQuerySchema = z
+  .object({ workDate: workDateSchema })
+  .strict();
+
+export type ScheduleQuery = z.infer<typeof scheduleQuerySchema>;
+export type MyScheduleQuery = z.infer<typeof myScheduleQuerySchema>;
+export type CreateScheduleInput = z.infer<typeof createScheduleSchema>;
+export type BulkScheduleInput = z.infer<typeof bulkScheduleSchema>;
+export type UpdateScheduleInput = z.infer<typeof updateScheduleSchema>;
+
+export function dateToUtc(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+export function timeToMinutes(value: string) {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+export function buildInterval(workDate: string, startTime: string, endTime: string) {
+  const start = dateToUtc(workDate);
+  const end = dateToUtc(workDate);
+  start.setUTCMinutes(timeToMinutes(startTime));
+  end.setUTCMinutes(timeToMinutes(endTime));
+  if (end <= start) end.setUTCDate(end.getUTCDate() + 1);
+  return { startsAt: start, endsAt: end };
+}

@@ -8,6 +8,7 @@
     "test": "node --import tsx --import ./tests/test-env.ts --test tests/auth.api.test.ts",
     "test:avatar": "node --import tsx --test tests/avatar.api.test.ts",
     "test:shift": "node --import tsx --test tests/shift.validation.test.ts",
+    "test:schedule": "node --import tsx --import ./tests/test-env.ts --test tests/schedule.api.test.ts",
     "db:validate": "prisma validate",
     "db:studio": "prisma studio"
   },

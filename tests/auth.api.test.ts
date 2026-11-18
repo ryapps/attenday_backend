@@ -1552,9 +1552,8 @@ test("employee management is owner-scoped, searchable, paginated, and updates jo
     .send({ email: secondEmployeeResponse.body.data.user.email });
   assert.equal(invitation.status, 201);
   const acceptedInvitation = await fromIp(nextIp())(app)
-    .post("/api/employees/invitations/accept")
+    .post(`/api/employees/invitations/${invitation.body.data.invitation.id}/accept`)
     .set("Authorization", secondEmployeeAuth)
-    .send({ token: invitation.body.data.invitation.token });
   assert.equal(acceptedInvitation.status, 200);
 
   const outsideJoinRequest = await fromIp(nextIp())(app)

@@ -6,6 +6,11 @@ export const shiftTimeSchema = z
   .string()
   .regex(timePattern, "Waktu harus menggunakan format HH:mm yang valid.");
 
+export const shiftCapacitySchema = z
+  .number()
+  .int()
+  .min(1, "Kapasitas shift minimal 1.");
+
 function validateDifferentTimes(
   value: { startTime?: string; endTime?: string },
   context: z.RefinementCtx,
@@ -28,6 +33,7 @@ export const createShiftSchema = z
     name: z.string().trim().min(1).max(120),
     startTime: shiftTimeSchema,
     endTime: shiftTimeSchema,
+    capacity: shiftCapacitySchema.default(1),
   })
   .superRefine(validateDifferentTimes);
 
@@ -37,6 +43,7 @@ export const updateShiftSchema = z
     startTime: shiftTimeSchema.optional(),
     endTime: shiftTimeSchema.optional(),
     isActive: z.boolean().optional(),
+    capacity: shiftCapacitySchema.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {

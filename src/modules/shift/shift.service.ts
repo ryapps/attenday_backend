@@ -63,9 +63,21 @@ export async function update(
     startTime,
     endTime,
   });
-  if (updated.count !== 1) throw new HttpError(404, "Shift tidak ditemukan.");
+  if ("error" in updated) {
+    if (updated.error === "missing") {
+      throw new HttpError(404, "Shift tidak ditemukan.");
+    }
+    throw new HttpError(
+      409,
+      "Kapasitas shift tidak boleh lebih kecil dari assignment yang sudah ada.",
+      [
+        { path: "capacity", message: `Masih ada ${updated.filled} assignment.` },
+      ],
+      "SHIFT_CAPACITY_BELOW_EXISTING_ASSIGNMENTS",
+    );
+  }
   return withDuration(
-    (await shiftRepository.findById(organizationId, shiftId))!,
+    updated.shift,
   );
 }
 
