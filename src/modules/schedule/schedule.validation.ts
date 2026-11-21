@@ -20,6 +20,16 @@ const dateRangeFields = {
   endDate: workDateSchema,
 };
 
+const assignmentFields = {
+  status: z.enum(["DRAFT", "PUBLISHED", "CANCELLED"]).optional(),
+  notes: z
+    .string()
+    .trim()
+    .max(1000, "Catatan maksimal 1000 karakter.")
+    .nullable()
+    .optional(),
+};
+
 function validateDateRange(
   value: { startDate: string; endDate: string },
   context: z.RefinementCtx,
@@ -54,6 +64,7 @@ export const createScheduleSchema = z
     employeeId: z.string().trim().min(1),
     shiftId: z.string().trim().min(1),
     workDate: workDateSchema,
+    ...assignmentFields,
   })
   .strict();
 
@@ -62,6 +73,7 @@ export const bulkScheduleSchema = z
     employeeIds: z.array(z.string().trim().min(1)).min(1).max(500),
     shiftId: z.string().trim().min(1),
     workDate: workDateSchema,
+    ...assignmentFields,
   })
   .strict()
   .superRefine((value, context) => {
@@ -79,6 +91,7 @@ export const updateScheduleSchema = z
     employeeId: z.string().trim().min(1).optional(),
     shiftId: z.string().trim().min(1).optional(),
     workDate: workDateSchema.optional(),
+    ...assignmentFields,
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {

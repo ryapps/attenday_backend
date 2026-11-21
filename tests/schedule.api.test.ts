@@ -158,11 +158,19 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
   const created = await request(app)
     .post("/api/schedules")
     .set("Authorization", bearer(ownerToken))
-    .send({ employeeId, shiftId: shiftMorningId, workDate: "2026-11-20" });
+    .send({
+      employeeId,
+      shiftId: shiftMorningId,
+      workDate: "2026-11-20",
+      status: "PUBLISHED",
+      notes: "Bawa kunci toko",
+    });
   assert.equal(created.status, 201);
   assert.equal(created.body.data.schedule.startTime, "08:00");
   assert.equal(created.body.data.schedule.endTime, "16:00");
   assert.equal(created.body.data.schedule.employee.position, "Kasir");
+  assert.equal(created.body.data.schedule.status, "PUBLISHED");
+  assert.equal(created.body.data.schedule.notes, "Bawa kunci toko");
 
   const capacityCreated = await request(app)
     .post(`/api/organizations/${organizationId}/shifts`)
@@ -189,8 +197,15 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
       employeeIds: [employeeId, otherEmployeeId],
       shiftId: capacityCreated.body.data.shift.id,
       workDate: "2026-11-25",
+      notes: "Persiapan stok",
     });
   assert.equal(capacityBulk.status, 201);
+  assert.ok(
+    capacityBulk.body.data.schedules.every(
+      (schedule: { notes: string | null; status: string }) =>
+        schedule.notes === "Persiapan stok" && schedule.status === "DRAFT",
+    ),
+  );
 
   const fullSummary = await request(app)
     .get("/api/schedules?startDate=2026-11-25&endDate=2026-11-25")
@@ -336,8 +351,14 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
   const updated = await request(app)
     .patch(`/api/schedules/${created.body.data.schedule.id}`)
     .set("Authorization", bearer(ownerToken))
-    .send({ workDate: "2026-11-24" });
+    .send({
+      workDate: "2026-11-24",
+      status: "DRAFT",
+      notes: "Catatan diperbarui",
+    });
   assert.equal(updated.status, 200);
+  assert.equal(updated.body.data.schedule.status, "DRAFT");
+  assert.equal(updated.body.data.schedule.notes, "Catatan diperbarui");
   const deleted = await request(app)
     .delete(`/api/schedules/${created.body.data.schedule.id}`)
     .set("Authorization", bearer(ownerToken));

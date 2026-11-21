@@ -24,6 +24,7 @@ const scheduleSelect = {
   startsAt: true,
   endsAt: true,
   status: true,
+  notes: true,
   createdAt: true,
   updatedAt: true,
   employee: {
@@ -329,6 +330,8 @@ export async function create(
           shiftId: input.shiftId,
           workDate: dateToUtc(input.workDate),
           ...context.interval,
+          ...(input.status ? { status: input.status } : {}),
+          notes: input.notes || null,
         },
         select: scheduleSelect,
       });
@@ -403,6 +406,8 @@ export async function createBulk(
               shiftId: input.shiftId,
               workDate: dateToUtc(input.workDate),
               ...context.interval,
+              ...(input.status ? { status: input.status } : {}),
+              notes: input.notes || null,
             },
             select: scheduleSelect,
           }),
@@ -430,6 +435,8 @@ export async function update(
           workDate: true,
           startsAt: true,
           endsAt: true,
+          notes: true,
+          status: true,
         },
       });
       if (!current) return { error: "missing" as const };
@@ -485,6 +492,8 @@ export async function update(
           shiftId,
           workDate: dateToUtc(workDate),
           ...context.interval,
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
         },
         select: scheduleSelect,
       });

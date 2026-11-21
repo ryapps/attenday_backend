@@ -53,6 +53,7 @@ function scheduleResponse(schedule: {
   startsAt: Date;
   endsAt: Date;
   status: string;
+  notes: string | null;
   createdAt: Date;
   updatedAt: Date;
   employee: Parameters<typeof employeeResponse>[0];
@@ -84,6 +85,7 @@ function scheduleResponse(schedule: {
     startsAt: schedule.startsAt,
     endsAt: schedule.endsAt,
     status: schedule.status,
+    notes: schedule.notes,
     employee: employeeResponse(schedule.employee),
     shift: schedule.shift
       ? {

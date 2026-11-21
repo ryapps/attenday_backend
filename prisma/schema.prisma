@@ -306,6 +306,7 @@ model ShiftAssignment {
   startsAt       DateTime
   endsAt         DateTime
   status         ShiftAssignmentStatus @default(DRAFT)
+  notes          String?
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
 
