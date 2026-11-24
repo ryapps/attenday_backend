@@ -348,6 +348,89 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
   assert.equal(invalidBulk.status, 404);
   assert.equal(await prisma.shiftAssignment.count(), beforeInvalidBulk);
 
+  const group = await request(app)
+    .post("/api/schedules/bulk")
+    .set("Authorization", bearer(ownerToken))
+    .send({
+      employeeIds: [employeeId, otherEmployeeId],
+      shiftId: shiftMorningId,
+      workDate: "2026-11-26",
+    });
+  assert.equal(group.status, 201);
+  assert.equal(group.body.data.schedules.length, 2);
+  const groupIds = group.body.data.schedules.map(
+    (schedule: { id: string }) => schedule.id,
+  );
+
+  const groupUpdated = await request(app)
+    .patch("/api/schedules/bulk")
+    .set("Authorization", bearer(ownerToken))
+    .send({
+      assignmentIds: groupIds,
+      employeeIds: [employeeId, otherEmployeeId],
+      shiftId: shiftMorningId,
+      workDate: "2026-11-26",
+      status: "PUBLISHED",
+      notes: "Briefing bersama",
+    });
+  assert.equal(groupUpdated.status, 200);
+  assert.equal(groupUpdated.body.data.schedules.length, 2);
+  assert.ok(
+    groupUpdated.body.data.schedules.every(
+      (schedule: { status: string; notes: string }) =>
+        schedule.status === "PUBLISHED" && schedule.notes === "Briefing bersama",
+    ),
+  );
+
+  const reducedGroupId = groupUpdated.body.data.schedules.find(
+    (schedule: { employeeId: string }) =>
+      schedule.employeeId === otherEmployeeId,
+  ).id;
+  const reducedGroup = await request(app)
+    .patch("/api/schedules/bulk")
+    .set("Authorization", bearer(ownerToken))
+    .send({
+      assignmentIds: groupIds,
+      employeeIds: [otherEmployeeId],
+      shiftId: shiftMorningId,
+      workDate: "2026-11-26",
+      status: "PUBLISHED",
+      notes: "Briefing bersama",
+    });
+  assert.equal(reducedGroup.status, 200);
+  assert.equal(reducedGroup.body.data.schedules.length, 1);
+  assert.equal(reducedGroup.body.data.schedules[0].id, reducedGroupId);
+
+  const externalAssignment = await request(app)
+    .post("/api/schedules")
+    .set("Authorization", bearer(ownerToken))
+    .send({
+      employeeId,
+      shiftId: shiftMorningId,
+      workDate: "2026-11-27",
+    });
+  assert.equal(externalAssignment.status, 201);
+  const conflictedUpdate = await request(app)
+    .patch("/api/schedules/bulk")
+    .set("Authorization", bearer(ownerToken))
+    .send({
+      assignmentIds: [reducedGroupId],
+      employeeIds: [employeeId],
+      shiftId: shiftAfternoonId,
+      workDate: "2026-11-27",
+    });
+  assert.equal(conflictedUpdate.status, 409);
+  const unchangedAfterConflict = await prisma.shiftAssignment.findUnique({
+    where: { id: reducedGroupId },
+    select: { shiftId: true, workDate: true, employeeId: true },
+  });
+  assert.equal(unchangedAfterConflict?.shiftId, shiftMorningId);
+  assert.equal(unchangedAfterConflict?.employeeId, otherEmployeeId);
+  assert.equal(
+    unchangedAfterConflict?.workDate.toISOString().slice(0, 10),
+    "2026-11-26",
+  );
+
   const updated = await request(app)
     .patch(`/api/schedules/${created.body.data.schedule.id}`)
     .set("Authorization", bearer(ownerToken))

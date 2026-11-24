@@ -4,6 +4,7 @@ import type { AuthContext } from "../../types/auth.js";
 import * as scheduleRepository from "./schedule.repository.js";
 import type {
   BulkScheduleInput,
+  BulkUpdateScheduleInput,
   CreateScheduleInput,
   MyScheduleQuery,
   ScheduleQuery,
@@ -136,6 +137,8 @@ function handleRepositoryError(result: {
       );
     case "missing":
       throw new HttpError(404, "Jadwal tidak ditemukan.");
+    case "group":
+      throw new HttpError(400, "Assignment harus berasal dari shift dan tanggal yang sama.");
     default:
       throw new HttpError(409, "Jadwal tidak dapat diproses.");
   }
@@ -287,12 +290,61 @@ export async function update(
   }
 }
 
+export async function updateBulk(
+  auth: AuthContext,
+  input: BulkUpdateScheduleInput,
+) {
+  const organizationIds = await getOwnerOrganizations(auth);
+  const current = await scheduleRepository.findSchedulesByIds(
+    input.assignmentIds,
+    organizationIds,
+  );
+  const currentOrganizationIds = new Set(
+    current.map((assignment) => assignment.organizationId),
+  );
+  if (
+    current.length !== input.assignmentIds.length ||
+    currentOrganizationIds.size !== 1
+  ) {
+    throw new HttpError(404, "Jadwal tidak ditemukan.");
+  }
+  try {
+    const result = await scheduleRepository.updateBulk(
+      current[0]!.organizationId,
+      input,
+    );
+    if (!("assignments" in result) || !result.assignments) {
+      handleRepositoryError(result);
+    }
+    return result.assignments.map(scheduleResponse);
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2034"
+    ) {
+      throw new HttpError(409, "Jadwal sedang diproses; coba lagi.");
+    }
+    throw error;
+  }
+}
+
 export async function remove(auth: AuthContext, id: string) {
   const deleted = await scheduleRepository.remove(
     id,
     await getOwnerOrganizations(auth),
   );
   if (deleted.count !== 1) throw new HttpError(404, "Jadwal tidak ditemukan.");
+}
+
+export async function removeBulk(auth: AuthContext, ids: string[]) {
+  const uniqueIds = [...new Set(ids)];
+  const deleted = await scheduleRepository.removeBulk(
+    uniqueIds,
+    await getOwnerOrganizations(auth),
+  );
+  if (deleted.count !== uniqueIds.length) {
+    throw new HttpError(404, "Sebagian jadwal tidak ditemukan.");
+  }
 }
 
 export async function unscheduled(auth: AuthContext, workDate: string) {

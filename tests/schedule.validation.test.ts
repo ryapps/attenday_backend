@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bulkScheduleSchema,
+  bulkUpdateScheduleSchema,
   createScheduleSchema,
   updateScheduleSchema,
 } from "../src/modules/schedule/schedule.validation.js";
@@ -56,6 +57,38 @@ test("bulk schedule and update validate notes and status", () => {
   );
   assert.equal(
     updateScheduleSchema.safeParse({ notes: "x".repeat(1001) }).success,
+    false,
+  );
+});
+
+test("bulk schedule update requires unique assignment and employee IDs", () => {
+  const valid = {
+    assignmentIds: ["assignment-1", "assignment-2"],
+    employeeIds: ["employee-1", "employee-2"],
+    shiftId: "shift-1",
+    workDate: "2026-11-20",
+    status: "PUBLISHED",
+  };
+  assert.equal(bulkUpdateScheduleSchema.safeParse(valid).success, true);
+  assert.equal(
+    bulkUpdateScheduleSchema.safeParse({
+      ...valid,
+      assignmentIds: ["assignment-1", "assignment-1"],
+    }).success,
+    false,
+  );
+  assert.equal(
+    bulkUpdateScheduleSchema.safeParse({
+      ...valid,
+      employeeIds: ["employee-1", "employee-1"],
+    }).success,
+    false,
+  );
+  assert.equal(
+    bulkUpdateScheduleSchema.safeParse({
+      ...valid,
+      status: "INVALID",
+    }).success,
     false,
   );
 });

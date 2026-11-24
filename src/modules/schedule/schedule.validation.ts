@@ -98,6 +98,45 @@ export const updateScheduleSchema = z
     message: "Minimal satu field harus diubah.",
   });
 
+export const bulkUpdateScheduleSchema = z
+  .object({
+    assignmentIds: z.array(z.string().trim().min(1)).min(1).max(500),
+    employeeIds: z.array(z.string().trim().min(1)).min(1).max(500),
+    shiftId: z.string().trim().min(1),
+    workDate: workDateSchema,
+    ...assignmentFields,
+  })
+  .strict()
+  .superRefine((value, context) => {
+    for (const [field, values] of [
+      ["assignmentIds", value.assignmentIds],
+      ["employeeIds", value.employeeIds],
+    ] as const) {
+      if (new Set(values).size !== values.length) {
+        context.addIssue({
+          code: "custom",
+          path: [field],
+          message: `${field} tidak boleh duplikat.`,
+        });
+      }
+    }
+  });
+
+export const bulkDeleteScheduleSchema = z
+  .object({
+    assignmentIds: z.array(z.string().trim().min(1)).min(1).max(500),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (new Set(value.assignmentIds).size !== value.assignmentIds.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["assignmentIds"],
+        message: "assignmentIds tidak boleh duplikat.",
+      });
+    }
+  });
+
 export const unscheduledQuerySchema = z
   .object({ workDate: workDateSchema })
   .strict();
@@ -107,6 +146,8 @@ export type MyScheduleQuery = z.infer<typeof myScheduleQuerySchema>;
 export type CreateScheduleInput = z.infer<typeof createScheduleSchema>;
 export type BulkScheduleInput = z.infer<typeof bulkScheduleSchema>;
 export type UpdateScheduleInput = z.infer<typeof updateScheduleSchema>;
+export type BulkUpdateScheduleInput = z.infer<typeof bulkUpdateScheduleSchema>;
+export type BulkDeleteScheduleInput = z.infer<typeof bulkDeleteScheduleSchema>;
 
 export function dateToUtc(value: string) {
   const [year, month, day] = value.split("-").map(Number);

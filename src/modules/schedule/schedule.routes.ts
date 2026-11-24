@@ -10,7 +10,9 @@ router.get("/schedules/unscheduled", scheduleController.unscheduled);
 router.get("/schedules/:assignmentId", scheduleController.detail);
 router.post("/schedules", scheduleController.create);
 router.post("/schedules/bulk", scheduleController.bulk);
+router.patch("/schedules/bulk", scheduleController.updateBulk);
 router.patch("/schedules/:assignmentId", scheduleController.update);
+router.delete("/schedules/bulk", scheduleController.removeBulk);
 router.delete("/schedules/:assignmentId", scheduleController.remove);
 
 router.get("/me/schedules", scheduleController.listMine);

@@ -5,6 +5,7 @@ import {
 } from "../../generated/prisma/client.js";
 import prisma from "../../lib/prisma.js";
 import type {
+  BulkUpdateScheduleInput,
   BulkScheduleInput,
   CreateScheduleInput,
   UpdateScheduleInput,
@@ -181,6 +182,13 @@ export function findSchedule(id: string, organizationIds: string[]) {
   });
 }
 
+export function findSchedulesByIds(ids: string[], organizationIds: string[]) {
+  return prisma.shiftAssignment.findMany({
+    where: { id: { in: ids }, organizationId: { in: organizationIds } },
+    select: { id: true, organizationId: true },
+  });
+}
+
 export function findUnscheduledEmployees(
   organizationIds: string[],
   workDate: string,
@@ -269,12 +277,12 @@ async function assertNoOverlap(
   employeeId: string,
   startsAt: Date,
   endsAt: Date,
-  excludeId?: string,
+  excludeIds?: string[],
 ) {
   const conflict = await transaction.shiftAssignment.findFirst({
     where: {
       employeeId,
-      ...(excludeId ? { id: { not: excludeId } } : {}),
+      ...(excludeIds?.length ? { id: { notIn: excludeIds } } : {}),
       startsAt: { lt: endsAt },
       endsAt: { gt: startsAt },
     },
@@ -480,7 +488,7 @@ export async function update(
           employeeId,
           context.interval.startsAt,
           context.interval.endsAt,
-          assignmentId,
+          [assignmentId],
         )
       ) {
         return { error: "overlap" as const };
@@ -503,9 +511,169 @@ export async function update(
   );
 }
 
+export async function updateBulk(
+  organizationId: string,
+  input: BulkUpdateScheduleInput,
+) {
+  return prisma.$transaction(
+    async (transaction) => {
+      const current = await transaction.shiftAssignment.findMany({
+        where: {
+          id: { in: input.assignmentIds },
+          organizationId,
+        },
+        select: {
+          id: true,
+          employeeId: true,
+          shiftId: true,
+          workDate: true,
+        },
+      });
+      if (current.length !== input.assignmentIds.length) {
+        return { error: "missing" as const };
+      }
+      const currentShiftId = current[0]?.shiftId;
+      const currentWorkDate = current[0]?.workDate.toISOString().slice(0, 10);
+      if (
+        current.some(
+          (assignment) =>
+            assignment.shiftId !== currentShiftId ||
+            assignment.workDate.toISOString().slice(0, 10) !== currentWorkDate,
+        )
+      ) {
+        return { error: "group" as const };
+      }
+
+      const employeeIdsToLock = [
+        ...new Set([...current.map((item) => item.employeeId), ...input.employeeIds]),
+      ].sort();
+      for (const employeeId of employeeIdsToLock) {
+        await lockEmployee(transaction, employeeId);
+      }
+      const shiftIdsToLock = [...new Set([currentShiftId, input.shiftId])]
+        .filter((shiftId): shiftId is string => shiftId !== null)
+        .sort();
+      for (const shiftId of shiftIdsToLock) {
+        await lockShift(transaction, shiftId);
+      }
+
+      const [employees, shift] = await Promise.all([
+        transaction.employee.findMany({
+          where: {
+            id: { in: input.employeeIds },
+            organizationId,
+            status: EmployeeStatus.ACTIVE,
+          },
+          select: { id: true },
+        }),
+        transaction.shift.findFirst({
+          where: { id: input.shiftId, organizationId },
+          select: {
+            id: true,
+            startTime: true,
+            endTime: true,
+            capacity: true,
+            isActive: true,
+          },
+        }),
+      ]);
+      if (employees.length !== input.employeeIds.length) {
+        return { error: "employee" as const };
+      }
+      if (!shift) return { error: "shift" as const };
+      if (!shift.isActive) return { error: "inactive-shift" as const };
+
+      const workDate = dateToUtc(input.workDate);
+      const filled = await transaction.shiftAssignment.count({
+        where: {
+          shiftId: shift.id,
+          workDate,
+          id: { notIn: input.assignmentIds },
+        },
+      });
+      if (filled + input.employeeIds.length > shift.capacity) {
+        return {
+          error: "capacity" as const,
+          capacity: shift.capacity,
+          filled,
+          requested: input.employeeIds.length,
+        };
+      }
+
+      const interval = buildInterval(input.workDate, shift.startTime, shift.endTime);
+      for (const employeeId of input.employeeIds) {
+        if (
+          await assertNoOverlap(
+            transaction,
+            employeeId,
+            interval.startsAt,
+            interval.endsAt,
+            input.assignmentIds,
+          )
+        ) {
+          return { error: "overlap" as const };
+        }
+      }
+
+      const currentByEmployee = new Map(
+        current.map((assignment) => [assignment.employeeId, assignment.id]),
+      );
+      const retainedIds = new Set<string>();
+      const assignments = [];
+      for (const employeeId of input.employeeIds) {
+        const existingId = currentByEmployee.get(employeeId);
+        const data = {
+          employeeId,
+          shiftId: shift.id,
+          workDate,
+          ...interval,
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
+        };
+        if (existingId) {
+          retainedIds.add(existingId);
+          assignments.push(
+            await transaction.shiftAssignment.update({
+              where: { id: existingId },
+              data,
+              select: scheduleSelect,
+            }),
+          );
+        } else {
+          assignments.push(
+            await transaction.shiftAssignment.create({
+              data: { organizationId, ...data },
+              select: scheduleSelect,
+            }),
+          );
+        }
+      }
+      const removedIds = current
+        .map((assignment) => assignment.id)
+        .filter((id) => !retainedIds.has(id));
+      if (removedIds.length > 0) {
+        await transaction.shiftAssignment.deleteMany({
+          where: { id: { in: removedIds }, organizationId },
+        });
+      }
+      return { assignments };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
+
 export function remove(id: string, organizationIds: string[]) {
   return prisma.shiftAssignment.deleteMany({
     where: { id, organizationId: { in: organizationIds } },
+  });
+}
+
+export function removeBulk(ids: string[], organizationIds: string[]) {
+  return prisma.shiftAssignment.deleteMany({
+    where: {
+      id: { in: ids },
+      organizationId: { in: organizationIds },
+    },
   });
 }
 

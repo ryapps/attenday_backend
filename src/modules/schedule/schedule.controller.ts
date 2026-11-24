@@ -5,7 +5,9 @@ import { HttpError } from "../../lib/http-error.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import * as scheduleService from "./schedule.service.js";
 import {
+  bulkDeleteScheduleSchema,
   bulkScheduleSchema,
+  bulkUpdateScheduleSchema,
   createScheduleSchema,
   myScheduleQuerySchema,
   scheduleQuerySchema,
@@ -95,6 +97,17 @@ export const update: RequestHandler = validateBody(
   },
 );
 
+export const updateBulk: RequestHandler = validateBody(
+  bulkUpdateScheduleSchema,
+  async (req, res, input) => {
+    const schedules = await scheduleService.updateBulk(
+      auth(req as AuthenticatedRequest),
+      input,
+    );
+    res.status(200).json({ status: "ok", data: { schedules } });
+  },
+);
+
 export const remove: RequestHandler = async (req, res) => {
   await scheduleService.remove(
     auth(req as AuthenticatedRequest),
@@ -102,6 +115,17 @@ export const remove: RequestHandler = async (req, res) => {
   );
   res.status(204).send();
 };
+
+export const removeBulk: RequestHandler = validateBody(
+  bulkDeleteScheduleSchema,
+  async (req, res, input) => {
+    await scheduleService.removeBulk(
+      auth(req as AuthenticatedRequest),
+      input.assignmentIds,
+    );
+    res.status(204).send();
+  },
+);
 
 export const unscheduled: RequestHandler = async (req, res) => {
   const input = query(unscheduledQuerySchema, req.query);
