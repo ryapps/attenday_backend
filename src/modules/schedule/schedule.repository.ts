@@ -64,9 +64,16 @@ export function findOwnerOrganizationIds(userId: string) {
   });
 }
 
-export function findEmployeeOrganizationIds(userId: string) {
+export function findEmployeeOrganizationIds(
+  userId: string,
+  organizationIds: string[],
+) {
   return prisma.employee.findMany({
-    where: { userId, status: EmployeeStatus.ACTIVE },
+    where: {
+      userId,
+      organizationId: { in: organizationIds },
+      status: EmployeeStatus.ACTIVE,
+    },
     select: { id: true, organizationId: true },
   });
 }
@@ -677,9 +684,75 @@ export function removeBulk(ids: string[], organizationIds: string[]) {
   });
 }
 
-export function findMySchedule(id: string, employeeIds: string[]) {
-  return prisma.shiftAssignment.findFirst({
-    where: { id, employeeId: { in: employeeIds } },
+export function findMySchedules(
+  employeeIds: string[],
+  organizationIds: string[],
+  input: { startDate: string; endDate: string },
+) {
+  return prisma.shiftAssignment.findMany({
+    where: {
+      employeeId: { in: employeeIds },
+      organizationId: { in: organizationIds },
+      workDate: {
+        gte: dateToUtc(input.startDate),
+        lte: dateToUtc(input.endDate),
+      },
+    },
+    orderBy: [{ workDate: "asc" }, { startsAt: "asc" }, { id: "asc" }],
     select: scheduleSelect,
+  });
+}
+
+export function findMyScheduleInOrganizations(
+  id: string,
+  employeeIds: string[],
+  organizationIds: string[],
+) {
+  return prisma.shiftAssignment.findFirst({
+    where: {
+      id,
+      employeeId: { in: employeeIds },
+      organizationId: { in: organizationIds },
+    },
+    select: scheduleSelect,
+  });
+}
+
+export function findPublishedCoworkerAssignments(schedule: {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  shiftId: string | null;
+  workDate: Date;
+}) {
+  if (!schedule.shiftId) return Promise.resolve([]);
+
+  return prisma.shiftAssignment.findMany({
+    where: {
+      id: { not: schedule.id },
+      organizationId: schedule.organizationId,
+      employeeId: { not: schedule.employeeId },
+      shiftId: schedule.shiftId,
+      workDate: schedule.workDate,
+      status: "PUBLISHED",
+    },
+    orderBy: [{ employeeId: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      employeeId: true,
+      employee: {
+        select: {
+          id: true,
+          fullName: true,
+          position: true,
+          user: {
+            select: {
+              name: true,
+              photoProfile: true,
+            },
+          },
+        },
+      },
+    },
   });
 }

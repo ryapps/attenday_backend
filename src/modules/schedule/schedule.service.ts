@@ -356,68 +356,64 @@ export async function unscheduled(auth: AuthContext, workDate: string) {
 }
 
 async function myEmployeeRecords(auth: AuthContext) {
-  const ids = await scheduleRepository.findEmployeeOrganizationIds(auth.user.id);
+  const organizationIds = [
+    ...new Set(
+      auth.user.memberships
+        .filter((membership) => membership.role === "EMPLOYEE")
+        .map((membership) => membership.organization.id),
+    ),
+  ];
+  if (organizationIds.length === 0) {
+    throw new HttpError(403, "Anda tidak memiliki akses.");
+  }
+  const ids = await scheduleRepository.findEmployeeOrganizationIds(
+    auth.user.id,
+    organizationIds,
+  );
   if (ids.length === 0) throw new HttpError(403, "Anda tidak memiliki akses.");
   return ids;
 }
 
-async function myEmployeeIds(auth: AuthContext) {
-  return (await myEmployeeRecords(auth)).map((item) => item.id);
-}
-
 export async function listMine(auth: AuthContext, input: MyScheduleQuery) {
   const employees = await myEmployeeRecords(auth);
-  const [schedules] = await scheduleRepository.findSchedules([], {
-    ...input,
-    page: 1,
-    limit: 100,
-    employeeIds: employees.map((item) => item.id),
-  });
-  const summaries = await scheduleRepository.findCapacitySummaries(
-    [...new Set(employees.map((item) => item.organizationId))],
+  const organizationIds = [...new Set(employees.map((item) => item.organizationId))];
+  const schedules = await scheduleRepository.findMySchedules(
+    employees.map((item) => item.id),
+    organizationIds,
     input,
   );
-  const summaryByKey = new Map(
-    summaries.map((summary) => [
-      `${summary.shiftId}:${summary.workDate}`,
-      summary,
-    ]),
-  );
   return {
-    schedules: schedules.map((schedule) =>
-      scheduleResponse({
-        ...schedule,
-        capacitySummary:
-          schedule.shiftId == null
-            ? undefined
-            : summaryByKey.get(
-                `${schedule.shiftId}:${schedule.workDate.toISOString().slice(0, 10)}`,
-              ),
-      }),
-    ),
-    capacitySummaries: summaries,
+    schedules: schedules.map(scheduleResponse),
   };
 }
 
 export async function detailMine(auth: AuthContext, id: string) {
-  const schedule = await scheduleRepository.findMySchedule(
+  const employees = await myEmployeeRecords(auth);
+  const schedule = await scheduleRepository.findMyScheduleInOrganizations(
     id,
-    await myEmployeeIds(auth),
+    employees.map((item) => item.id),
+    [...new Set(employees.map((item) => item.organizationId))],
   );
   if (!schedule) throw new HttpError(404, "Jadwal tidak ditemukan.");
-  const employeeRecords = await myEmployeeRecords(auth);
-  const summaries = schedule.shiftId
-    ? await scheduleRepository.findCapacitySummaries(
-        [...new Set(employeeRecords.map((item) => item.organizationId))],
-        {
-          startDate: schedule.workDate.toISOString().slice(0, 10),
-          endDate: schedule.workDate.toISOString().slice(0, 10),
-          shiftId: schedule.shiftId,
+
+  const coworkerAssignments =
+    await scheduleRepository.findPublishedCoworkerAssignments(schedule);
+  const seenEmployeeIds = new Set([schedule.employeeId]);
+  const coworkers = coworkerAssignments.flatMap((assignment) => {
+    if (seenEmployeeIds.has(assignment.employeeId)) return [];
+    seenEmployeeIds.add(assignment.employeeId);
+    return [
+      {
+        id: assignment.id,
+        employee: {
+          id: assignment.employee.id,
+          name: assignment.employee.user?.name ?? assignment.employee.fullName,
+          position: assignment.employee.position,
+          photoProfile: assignment.employee.user?.photoProfile ?? null,
         },
-      )
-    : [];
-  return scheduleResponse({
-    ...schedule,
-    capacitySummary: summaries[0],
+      },
+    ];
   });
+
+  return { ...scheduleResponse(schedule), coworkers };
 }
