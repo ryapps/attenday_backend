@@ -4,6 +4,7 @@ import {
   bulkScheduleSchema,
   bulkUpdateScheduleSchema,
   createScheduleSchema,
+  myScheduleQuerySchema,
   updateScheduleSchema,
 } from "../src/modules/schedule/schedule.validation.js";
 
@@ -12,6 +13,38 @@ const assignment = {
   shiftId: "shift-1",
   workDate: "2026-11-20",
 };
+
+test("employee my-schedule query validates inclusive date range", () => {
+  assert.equal(
+    myScheduleQuerySchema.safeParse({
+      startDate: "2026-11-24",
+      endDate: "2026-11-30",
+    }).success,
+    true,
+  );
+  assert.equal(
+    myScheduleQuerySchema.safeParse({
+      startDate: "2026-02-30",
+      endDate: "2026-03-01",
+    }).success,
+    false,
+  );
+  assert.equal(
+    myScheduleQuerySchema.safeParse({
+      startDate: "2026-11-25",
+      endDate: "2026-11-24",
+    }).success,
+    false,
+  );
+  assert.equal(
+    myScheduleQuerySchema.safeParse({
+      startDate: "2026-11-24",
+      endDate: "2026-11-30",
+      employeeId: "employee-1",
+    }).success,
+    false,
+  );
+});
 
 test("schedule create validates optional notes and status", () => {
   assert.equal(createScheduleSchema.safeParse(assignment).success, true);
