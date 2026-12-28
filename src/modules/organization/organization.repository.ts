@@ -196,7 +196,8 @@ export function updateOrganization(input: {
         ...(input.data.provinceName !== undefined
           ? { province: input.data.provinceName }
           : {}),
-        ...(input.data.regencyName !== undefined
+        ...(input.data.regencyName !== undefined &&
+        input.data.city === undefined
           ? { city: input.data.regencyName }
           : {}),
         ...(clearRegency ? { regencyCode: null, regencyName: null } : {}),

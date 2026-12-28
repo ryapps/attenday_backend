@@ -51,6 +51,9 @@ function scheduleResponse(schedule: {
   employeeId: string;
   shiftId: string | null;
   workDate: Date;
+  startTime: string | null;
+  endTime: string | null;
+  timezone: string | null;
   startsAt: Date;
   endsAt: Date;
   status: string;
@@ -73,16 +76,18 @@ function scheduleResponse(schedule: {
     isFull: boolean;
   };
 }) {
-  const formatTime = (value: Date) =>
-    value.toISOString().slice(11, 16);
+  const formatTime = (value: Date) => value.toISOString().slice(11, 16);
   return {
     id: schedule.id,
     organizationId: schedule.organizationId,
     employeeId: schedule.employeeId,
     shiftId: schedule.shiftId,
     workDate: schedule.workDate.toISOString().slice(0, 10),
-    startTime: formatTime(schedule.startsAt),
-    endTime: formatTime(schedule.endsAt),
+    startTime:
+      schedule.startTime ?? schedule.shift?.startTime ?? formatTime(schedule.startsAt),
+    endTime:
+      schedule.endTime ?? schedule.shift?.endTime ?? formatTime(schedule.endsAt),
+    timezone: schedule.timezone,
     startsAt: schedule.startsAt,
     endsAt: schedule.endsAt,
     status: schedule.status,
@@ -117,6 +122,15 @@ function handleRepositoryError(result: {
       throw new HttpError(404, "Employee tidak ditemukan atau tidak aktif.");
     case "shift":
       throw new HttpError(404, "Shift tidak ditemukan.");
+    case "organization":
+      throw new HttpError(404, "Organisasi tidak tersedia.");
+    case "invalid-time":
+      throw new HttpError(
+        422,
+        "Timezone atau waktu lokal shift tidak valid.",
+        undefined,
+        "INVALID_SCHEDULE_TIME",
+      );
     case "inactive-shift":
       throw new HttpError(409, "Shift tidak aktif.");
     case "overlap":

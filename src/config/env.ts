@@ -2,6 +2,12 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
+  APP_ENV: z.enum(["development", "staging", "production"]).default("production"),
+  ATTENDANCE_TEST_MODE: z.stringbool().default(false),
+  ATTENDANCE_TEST_TOKEN: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(32).optional(),
+  ),
   DATABASE_URL: z
     .string()
     .url()
@@ -30,6 +36,26 @@ const envSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().url().optional(),
   ),
+  ATTENDANCE_R2_ENDPOINT: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().url().optional(),
+  ),
+  ATTENDANCE_R2_BUCKET: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  ATTENDANCE_R2_ACCESS_KEY_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  ATTENDANCE_R2_SECRET_ACCESS_KEY: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  ATTENDANCE_EVIDENCE_PRIVATE_ACCESS_VERIFIED: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.stringbool().default(false),
+  ),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -46,3 +72,12 @@ if (!parsedEnv.success) {
 }
 
 export const env = parsedEnv.data;
+
+export const attendanceTestControlsEnabled =
+  env.APP_ENV !== "production" && env.ATTENDANCE_TEST_MODE;
+
+if (attendanceTestControlsEnabled && !env.ATTENDANCE_TEST_TOKEN) {
+  throw new Error(
+    "ATTENDANCE_TEST_TOKEN must contain at least 32 characters when attendance test mode is enabled.",
+  );
+}

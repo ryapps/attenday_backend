@@ -209,9 +209,9 @@ after(async () => {
 });
 
 test("schedule management enforces ownership, snapshots, overlap, bulk atomicity, and my schedule access", async () => {
-  assert.deepEqual(buildInterval("2026-11-20", "20:00", "04:00"), {
-    startsAt: new Date("2026-11-20T20:00:00.000Z"),
-    endsAt: new Date("2026-11-21T04:00:00.000Z"),
+  assert.deepEqual(buildInterval("2026-11-20", "20:00", "04:00", "Asia/Jakarta"), {
+    startsAt: new Date("2026-11-20T13:00:00.000Z"),
+    endsAt: new Date("2026-11-20T21:00:00.000Z"),
   });
 
   assert.equal((await request(app).get("/api/schedules")).status, 401);
@@ -229,6 +229,9 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
   assert.equal(created.status, 201);
   assert.equal(created.body.data.schedule.startTime, "08:00");
   assert.equal(created.body.data.schedule.endTime, "16:00");
+  assert.equal(created.body.data.schedule.timezone, "Asia/Jakarta");
+  assert.equal(created.body.data.schedule.startsAt, "2026-11-20T01:00:00.000Z");
+  assert.equal(created.body.data.schedule.endsAt, "2026-11-20T09:00:00.000Z");
   assert.equal(created.body.data.schedule.employee.position, "Kasir");
   assert.equal(created.body.data.schedule.status, "PUBLISHED");
   assert.equal(created.body.data.schedule.notes, "Bawa kunci toko");
@@ -239,6 +242,46 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
   assert.equal(createdDetail.status, 200);
   assert.equal(createdDetail.body.data.schedule.id, created.body.data.schedule.id);
   assert.deepEqual(createdDetail.body.data.schedule.coworkers, []);
+
+  const timezoneChanged = await request(app)
+    .patch(`/api/organizations/${organizationId}`)
+    .set("Authorization", bearer(ownerToken))
+    .send({ timezone: "Asia/Makassar" });
+  assert.equal(timezoneChanged.status, 200);
+  const newTimezoneAssignment = await request(app)
+    .post("/api/schedules")
+    .set("Authorization", bearer(ownerToken))
+    .send({
+      employeeId: otherEmployeeId,
+      shiftId: shiftMorningId,
+      workDate: "2026-12-03",
+    });
+  assert.equal(newTimezoneAssignment.status, 201);
+  assert.equal(
+    newTimezoneAssignment.body.data.schedule.startsAt,
+    "2026-12-03T00:00:00.000Z",
+  );
+  assert.equal(
+    newTimezoneAssignment.body.data.schedule.timezone,
+    "Asia/Makassar",
+  );
+  const originalTimezoneAssignment = await request(app)
+    .get(`/api/me/schedules/${created.body.data.schedule.id}`)
+    .set("Authorization", bearer(employeeToken));
+  assert.equal(originalTimezoneAssignment.status, 200);
+  assert.equal(
+    originalTimezoneAssignment.body.data.schedule.startsAt,
+    "2026-11-20T01:00:00.000Z",
+  );
+  assert.equal(
+    originalTimezoneAssignment.body.data.schedule.timezone,
+    "Asia/Jakarta",
+  );
+  const timezoneRestored = await request(app)
+    .patch(`/api/organizations/${organizationId}`)
+    .set("Authorization", bearer(ownerToken))
+    .send({ timezone: "Asia/Jakarta" });
+  assert.equal(timezoneRestored.status, 200);
 
   const createCoworkerAssignment = (
     assignedEmployeeId: string,
@@ -518,7 +561,12 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
   const overnight = await request(app)
     .post("/api/schedules")
     .set("Authorization", bearer(ownerToken))
-    .send({ employeeId, shiftId: shiftOvernightId, workDate: "2026-11-20" });
+    .send({
+      employeeId,
+      shiftId: shiftOvernightId,
+      workDate: "2026-11-20",
+      status: "PUBLISHED",
+    });
   assert.equal(overnight.status, 201);
   await prisma.shift.update({
     where: { id: shiftOvernightId },
@@ -532,7 +580,7 @@ test("schedule management enforces ownership, snapshots, overlap, bulk atomicity
   assert.equal(overnightDetail.body.data.schedule.endTime, "04:00");
   assert.equal(
     overnightDetail.body.data.schedule.endsAt,
-    "2026-11-21T04:00:00.000Z",
+    "2026-11-20T21:00:00.000Z",
   );
   await prisma.shift.update({
     where: { id: shiftOvernightId },

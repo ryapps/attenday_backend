@@ -1,13 +1,16 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   DeleteObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { env } from "../config/env.js";
+import { getAttendanceEvidenceStorage } from "./attendance-evidence-storage.js";
 import { HttpError } from "./http-error.js";
 
 export type ImageType = "image/jpeg" | "image/png" | "image/webp" ;
+
+export type AttendanceEvidenceAction = "check-in" | "check-out";
 
 let client: S3Client | undefined;
 
@@ -41,6 +44,72 @@ function getStorageConfig() {
     bucket: R2_BUCKET,
     publicBaseUrl: R2_PUBLIC_BASE_URL.replace(/\/+$/, ""),
   };
+}
+
+function getPrivateStorageConfig() {
+  return getAttendanceEvidenceStorage();
+}
+
+export function createAttendanceEvidenceKey(
+  organizationId: string,
+  employeeId: string,
+  attendanceId: string,
+  action: AttendanceEvidenceAction,
+  contentType: ImageType,
+) {
+  const organizationHash = createHash("sha256")
+    .update(organizationId)
+    .digest("hex");
+  const employeeHash = createHash("sha256").update(employeeId).digest("hex");
+  const extension =
+    contentType === "image/jpeg"
+      ? "jpg"
+      : contentType === "image/png"
+        ? "png"
+        : "webp";
+  return `attendance-evidence/${organizationHash}/${employeeHash}/${action}/${attendanceId}/${randomUUID()}.${extension}`;
+}
+
+export async function uploadAttendanceEvidence(
+  key: string,
+  body: Buffer,
+  contentType: ImageType,
+) {
+  const config = getPrivateStorageConfig();
+  if (
+    !/^attendance-evidence\/[0-9a-f]{64}\/[0-9a-f]{64}\/(?:check-in|check-out)\/[A-Za-z0-9_-]+\/[0-9a-f-]+\.(?:jpg|png|webp)$/.test(
+      key,
+    )
+  ) {
+    throw new HttpError(400, "Kunci bukti absensi tidak valid.");
+  }
+  await config.client.send(
+    new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: "private, no-store",
+    }),
+  );
+  return key;
+}
+
+export async function deleteAttendanceEvidence(key: string) {
+  if (
+    !/^attendance-evidence\/[0-9a-f]{64}\/[0-9a-f]{64}\/(?:check-in|check-out)\/[A-Za-z0-9_-]+\/[0-9a-f-]+\.(?:jpg|png|webp)$/.test(
+      key,
+    )
+  ) {
+    return;
+  }
+  const config = getPrivateStorageConfig();
+  await config.client.send(
+    new DeleteObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+    }),
+  );
 }
 
 export async function uploadProfileImage(

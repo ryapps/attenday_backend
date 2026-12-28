@@ -153,33 +153,35 @@ model AuthRateLimitBucket {
 }
 
 model Organization {
-  id               String                    @id @default(cuid())
-  name             String
-  businessCodeHash String?                   @unique
-  businessType     OrganizationBusinessType?
-  description      String?
-  logoUrl          String?
-  email            String?
-  phone            String?
-  website          String?
-  address          String?
-  city             String?
-  province         String?
-  provinceCode     String?
-  provinceName     String?
-  regencyCode      String?
-  regencyName      String?
-  districtCode     String?
-  districtName     String?
-  villageCode      String?
-  villageName      String?
-  postalCode       String?
-  currency         String                    @default("IDR")
-  timezone         String                    @default("Asia/Jakarta")
-  setupCompletedAt DateTime?
-  setupStep        Int                       @default(0)
-  createdAt        DateTime                  @default(now())
-  updatedAt        DateTime                  @updatedAt
+  id                String                    @id @default(cuid())
+  name              String
+  businessCodeHash  String?                   @unique
+  businessType      OrganizationBusinessType?
+  description       String?
+  logoUrl           String?
+  email             String?
+  phone             String?
+  website           String?
+  address           String?
+  city              String?
+  province          String?
+  provinceCode      String?
+  provinceName      String?
+  regencyCode       String?
+  regencyName       String?
+  districtCode      String?
+  districtName      String?
+  villageCode       String?
+  villageName       String?
+  postalCode        String?
+  currency          String                    @default("IDR")
+  timezone          String                    @default("Asia/Jakarta")
+  worksiteLatitude  Decimal?                  @db.Decimal(10, 7)
+  worksiteLongitude Decimal?                  @db.Decimal(10, 7)
+  setupCompletedAt  DateTime?
+  setupStep         Int                       @default(0)
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
 
   memberships    OrganizationMembership[]
   employees      Employee[]
@@ -303,6 +305,9 @@ model ShiftAssignment {
   employeeId     String
   shiftId        String?
   workDate       DateTime              @db.Date
+  startTime      String?               @db.VarChar(5)
+  endTime        String?               @db.VarChar(5)
+  timezone       String?
   startsAt       DateTime
   endsAt         DateTime
   status         ShiftAssignmentStatus @default(DRAFT)
@@ -324,6 +329,7 @@ model ShiftAssignment {
   @@unique([employeeId, startsAt])
   @@index([organizationId, workDate, status])
   @@index([employeeId, workDate])
+  @@index([status, endsAt, id])
 }
 
 model ShiftSwapRequest {
@@ -353,20 +359,27 @@ model ShiftSwapRequest {
 }
 
 model Attendance {
-  id             String           @id @default(cuid())
-  organizationId String
-  employeeId     String
-  assignmentId   String?          @unique
-  checkInAt      DateTime?
-  checkOutAt     DateTime?
-  checkInLat     Decimal?         @db.Decimal(10, 7)
-  checkInLng     Decimal?         @db.Decimal(10, 7)
-  checkOutLat    Decimal?         @db.Decimal(10, 7)
-  checkOutLng    Decimal?         @db.Decimal(10, 7)
-  status         AttendanceStatus @default(PRESENT)
-  notes          String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id                String           @id @default(cuid())
+  organizationId    String
+  employeeId        String
+  assignmentId      String?          @unique
+  workDate          DateTime?        @db.Date
+  scheduledStartsAt DateTime?
+  scheduledEndsAt   DateTime?
+  checkInAt         DateTime?
+  checkOutAt        DateTime?
+  checkInLat        Decimal?         @db.Decimal(10, 7)
+  checkInLng        Decimal?         @db.Decimal(10, 7)
+  checkOutLat       Decimal?         @db.Decimal(10, 7)
+  checkOutLng       Decimal?         @db.Decimal(10, 7)
+  checkInAccuracyM  Decimal?         @db.Decimal(6, 2)
+  checkOutAccuracyM Decimal?         @db.Decimal(6, 2)
+  checkInPhotoKey   String?
+  checkOutPhotoKey  String?
+  status            AttendanceStatus
+  notes             String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -378,6 +391,14 @@ model Attendance {
 
   @@index([organizationId, checkInAt])
   @@index([employeeId, checkInAt])
+  @@index([organizationId, workDate])
+  @@index([employeeId, workDate])
+}
+
+model AttendanceTestClock {
+  id           String   @id
+  simulatedAt  DateTime?
+  updatedAt    DateTime @updatedAt
 }
 
 model AttendanceCorrection {

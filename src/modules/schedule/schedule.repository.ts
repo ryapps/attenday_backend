@@ -11,10 +11,9 @@ import type {
   UpdateScheduleInput,
 } from "./schedule.validation.js";
 import {
-  buildInterval,
   dateToUtc,
-  timeToMinutes,
 } from "./schedule.validation.js";
+import { buildInterval, ScheduleTimeError } from "./schedule.time.js";
 
 const scheduleSelect = {
   id: true,
@@ -22,6 +21,9 @@ const scheduleSelect = {
   employeeId: true,
   shiftId: true,
   workDate: true,
+  startTime: true,
+  endTime: true,
+  timezone: true,
   startsAt: true,
   endsAt: true,
   status: true,
@@ -257,7 +259,7 @@ async function getAssignmentContext(
   shiftId: string,
   workDate: string,
 ) {
-  const [employee, shift] = await Promise.all([
+  const [employee, shift, organization] = await Promise.all([
     transaction.employee.findFirst({
       where: { id: employeeId, organizationId, status: EmployeeStatus.ACTIVE },
       select: { id: true },
@@ -272,11 +274,33 @@ async function getAssignmentContext(
         isActive: true,
       },
     }),
+    transaction.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    }),
   ]);
   if (!employee) return { error: "employee" as const };
   if (!shift) return { error: "shift" as const };
   if (!shift.isActive) return { error: "inactive-shift" as const };
-  return { employee, shift, interval: buildInterval(workDate, shift.startTime, shift.endTime) };
+  if (!organization) return { error: "organization" as const };
+  try {
+    return {
+      employee,
+      shift,
+      timezone: organization.timezone,
+      interval: buildInterval(
+        workDate,
+        shift.startTime,
+        shift.endTime,
+        organization.timezone,
+      ),
+    };
+  } catch (error) {
+    if (error instanceof ScheduleTimeError) {
+      return { error: "invalid-time" as const };
+    }
+    throw error;
+  }
 }
 
 async function assertNoOverlap(
@@ -344,6 +368,9 @@ export async function create(
           employeeId: input.employeeId,
           shiftId: input.shiftId,
           workDate: dateToUtc(input.workDate),
+          startTime: context.shift.startTime,
+          endTime: context.shift.endTime,
+          timezone: context.timezone,
           ...context.interval,
           ...(input.status ? { status: input.status } : {}),
           notes: input.notes || null,
@@ -420,6 +447,9 @@ export async function createBulk(
               employeeId,
               shiftId: input.shiftId,
               workDate: dateToUtc(input.workDate),
+              startTime: context.shift.startTime,
+              endTime: context.shift.endTime,
+              timezone: context.timezone,
               ...context.interval,
               ...(input.status ? { status: input.status } : {}),
               notes: input.notes || null,
@@ -450,11 +480,29 @@ export async function update(
           workDate: true,
           startsAt: true,
           endsAt: true,
+          startTime: true,
+          endTime: true,
+          timezone: true,
           notes: true,
           status: true,
         },
       });
       if (!current) return { error: "missing" as const };
+      const scheduleChanged =
+        input.employeeId !== undefined ||
+        input.shiftId !== undefined ||
+        input.workDate !== undefined;
+      if (!scheduleChanged) {
+        const assignment = await transaction.shiftAssignment.update({
+          where: { id: assignmentId },
+          data: {
+            ...(input.status !== undefined ? { status: input.status } : {}),
+            ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
+          },
+          select: scheduleSelect,
+        });
+        return { assignment };
+      }
       const employeeId = input.employeeId ?? current.employeeId;
       const shiftId = input.shiftId ?? current.shiftId;
       if (!shiftId) return { error: "shift" as const };
@@ -506,6 +554,9 @@ export async function update(
           employeeId,
           shiftId,
           workDate: dateToUtc(workDate),
+          startTime: context.shift.startTime,
+          endTime: context.shift.endTime,
+          timezone: context.timezone,
           ...context.interval,
           ...(input.status !== undefined ? { status: input.status } : {}),
           ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
@@ -607,7 +658,27 @@ export async function updateBulk(
         };
       }
 
-      const interval = buildInterval(input.workDate, shift.startTime, shift.endTime);
+      let interval: ReturnType<typeof buildInterval>;
+      let timezone: string;
+      try {
+        const organization = await transaction.organization.findUnique({
+          where: { id: organizationId },
+          select: { timezone: true },
+        });
+        if (!organization) return { error: "organization" as const };
+        timezone = organization.timezone;
+        interval = buildInterval(
+          input.workDate,
+          shift.startTime,
+          shift.endTime,
+          timezone,
+        );
+      } catch (error) {
+        if (error instanceof ScheduleTimeError) {
+          return { error: "invalid-time" as const };
+        }
+        throw error;
+      }
       for (const employeeId of input.employeeIds) {
         if (
           await assertNoOverlap(
@@ -633,6 +704,9 @@ export async function updateBulk(
           employeeId,
           shiftId: shift.id,
           workDate,
+          startTime: shift.startTime,
+          endTime: shift.endTime,
+          timezone,
           ...interval,
           ...(input.status !== undefined ? { status: input.status } : {}),
           ...(input.notes !== undefined ? { notes: input.notes || null } : {}),

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { buildInterval } from "./schedule.time.js";
+
+export { buildInterval } from "./schedule.time.js";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -154,16 +157,3 @@ export function dateToUtc(value: string) {
   return new Date(Date.UTC(year, month - 1, day));
 }
 
-export function timeToMinutes(value: string) {
-  const [hours, minutes] = value.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-export function buildInterval(workDate: string, startTime: string, endTime: string) {
-  const start = dateToUtc(workDate);
-  const end = dateToUtc(workDate);
-  start.setUTCMinutes(timeToMinutes(startTime));
-  end.setUTCMinutes(timeToMinutes(endTime));
-  if (end <= start) end.setUTCDate(end.getUTCDate() + 1);
-  return { startsAt: start, endsAt: end };
-}

@@ -1311,7 +1311,7 @@ test("organization endpoints scope reads to members and restrict updates to owne
   assert.equal(updated.body.data.organization.postalCode, "40123");
   assert.equal(updated.body.data.organization.currency, "IDR");
   assert.equal(updated.body.data.organization.timezone, "Asia/Makassar");
-  assert.ok(updated.body.data.organization.setupCompletedAt);
+  assert.equal(updated.body.data.organization.setupCompletedAt, null);
 
   const profileAfterSetup = await fromIp(nextIp())(app)
     .get("/api/users/me")
@@ -1364,12 +1364,14 @@ test("organization endpoints scope reads to members and restrict updates to owne
     .set("Authorization", `Bearer ${owner.token}`);
   assert.equal(incompleteSetup.status, 400);
 
-  const savedProgress = await fromIp(nextIp())(app)
-    .patch(organizationPath)
-    .set("Authorization", `Bearer ${owner.token}`)
-    .send({ setupStep: 4 });
-  assert.equal(savedProgress.status, 200);
-  assert.equal(savedProgress.body.data.organization.setupStep, 4);
+  for (const setupStep of [1, 2, 3, 4]) {
+    const savedProgress = await fromIp(nextIp())(app)
+      .patch(organizationPath)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ setupStep });
+    assert.equal(savedProgress.status, 200);
+    assert.equal(savedProgress.body.data.organization.setupStep, setupStep);
+  }
   const updatedOwnerProfile = await fromIp(nextIp())(app)
     .patch("/api/users/me")
     .set("Authorization", `Bearer ${owner.token}`)

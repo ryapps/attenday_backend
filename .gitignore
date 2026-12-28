@@ -11,6 +11,7 @@ node_modules/
 
 # Generated files
 src/generated/
+dist/
 
 *.md
 !README.md

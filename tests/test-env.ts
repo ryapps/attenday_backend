@@ -28,6 +28,10 @@ if (configuredDatabaseUrl) {
 
 process.env.DATABASE_URL = testDatabaseUrl;
 process.env.TRUST_PROXY_HOPS = "1";
+process.env.APP_ENV = "development";
+process.env.ATTENDANCE_TEST_MODE = "true";
+process.env.ATTENDANCE_TEST_TOKEN =
+  "attendance-test-suite-developer-token-32-characters";
 
 const migration = spawnSync(
   process.execPath,
