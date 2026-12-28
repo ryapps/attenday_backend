@@ -1264,7 +1264,7 @@ test("organization endpoints scope reads to members and restrict updates to owne
     .patch(organizationPath)
     .set("Authorization", `Bearer ${owner.token}`)
     .send({
-      name: "Updated Gawen",
+      name: "Updated Attenday",
       businessType: "FOOD_AND_BEVERAGE",
       description: "Kedai kopi dan makanan.",
       logoUrl: "https://example.test/logo.png",
@@ -1287,7 +1287,7 @@ test("organization endpoints scope reads to members and restrict updates to owne
       timezone: "Asia/Makassar",
     });
   assert.equal(updated.status, 200);
-  assert.equal(updated.body.data.organization.name, "Updated Gawen");
+  assert.equal(updated.body.data.organization.name, "Updated Attenday");
   assert.equal(
     updated.body.data.organization.businessType,
     "FOOD_AND_BEVERAGE",

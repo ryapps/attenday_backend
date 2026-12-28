@@ -41,7 +41,7 @@ before(async () => {
   await prisma.organization.create({
     data: {
       id: organizationId,
-      name: "GAWEN_ATTENDANCE_TEST_ORGANIZATION",
+      name: "ATTENDAY_ATTENDANCE_TEST_ORGANIZATION",
       timezone: "Asia/Jakarta",
     },
   });
@@ -53,7 +53,7 @@ before(async () => {
       id: employeeId,
       organizationId,
       userId,
-      employeeCode: "GAWEN_ATTENDANCE_TEST_EMPLOYEE",
+      employeeCode: "ATTENDAY_ATTENDANCE_TEST_EMPLOYEE",
       fullName: "Attendance Evaluation Employee",
     },
   });

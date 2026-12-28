@@ -1,3 +1,5 @@
+name: attenday
+
 services:
   postgres:
     image: postgres:17
@@ -6,11 +8,11 @@ services:
     environment:
       POSTGRES_USER: ryapps
       POSTGRES_PASSWORD: wemakeit821170
-      POSTGRES_DB: gawen_db
+      POSTGRES_DB: attenday_db
     ports:
       - "5432:5432"
     volumes:
-      -  gawen_pgdata:/var/lib/postgresql
+      -  attenday_pgdata:/var/lib/postgresql
 
 volumes:
-  gawen_pgdata:
+  attenday_pgdata:

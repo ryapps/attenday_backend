@@ -38,7 +38,7 @@ async function main() {
   });
   const key = `attendance-evidence-verification/${randomUUID()}.txt`;
   const payload = Buffer.from(
-    "Synthetic Gawen Attendance private-storage verification object.",
+    "Synthetic Attenday Attendance private-storage verification object.",
   );
   const anonymousUrl = `${config.endpoint.replace(/\/+$/, "")}/${encodeURIComponent(config.bucket)}/${key
     .split("/")

@@ -95,7 +95,7 @@ before(async () => {
     data: [
       {
         id: organizationId,
-        name: "GAWEN_ATTENDANCE_TEST_ORGANIZATION",
+        name: "ATTENDAY_ATTENDANCE_TEST_ORGANIZATION",
         worksiteLatitude: -6.2,
         worksiteLongitude: 106.8,
       },
@@ -117,7 +117,7 @@ before(async () => {
         id: employeeId,
         organizationId,
         userId,
-        employeeCode: "GAWEN_ATTENDANCE_TEST_EMPLOYEE",
+        employeeCode: "ATTENDAY_ATTENDANCE_TEST_EMPLOYEE",
         fullName: "Attendance API User",
       },
       {
@@ -175,7 +175,7 @@ before(async () => {
         startsAt: eligibleInterval.startsAt,
         endsAt: eligibleInterval.endsAt,
         status: "PUBLISHED",
-        notes: "GAWEN_ATTENDANCE_TEST_FIXTURE",
+        notes: "ATTENDAY_ATTENDANCE_TEST_FIXTURE",
       },
       {
         id: legacyAssignmentId,
@@ -568,7 +568,7 @@ test("developer time control is isolated and the API and manual worker share its
       startsAt: testInterval.startsAt,
       endsAt: testInterval.endsAt,
       status: "PUBLISHED",
-      notes: "GAWEN_ATTENDANCE_TEST_FIXTURE",
+      notes: "ATTENDAY_ATTENDANCE_TEST_FIXTURE",
     },
     select: { id: true },
   });

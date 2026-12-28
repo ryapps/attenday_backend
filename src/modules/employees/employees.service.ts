@@ -250,7 +250,7 @@ export async function createInvitation(
     throw new HttpError(403, "Anda tidak memiliki akses.");
   }
   if (invitation.result === "user-not-found") {
-    throw new HttpError(404, "Email belum terdaftar pada akun Gawen.");
+    throw new HttpError(404, "Email belum terdaftar pada akun Attenday.");
   }
   if (invitation.result === "already-member") {
     throw new HttpError(409, "Pengguna tersebut sudah menjadi anggota organisasi.");

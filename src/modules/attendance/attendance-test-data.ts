@@ -2,10 +2,10 @@ import { deleteAttendanceEvidence } from "../../lib/object-storage.js";
 import prisma from "../../lib/prisma.js";
 
 export const attendanceTestOrganizationName =
-  "GAWEN_ATTENDANCE_TEST_ORGANIZATION";
-export const attendanceTestEmployeeCode = "GAWEN_ATTENDANCE_TEST_EMPLOYEE";
+  "ATTENDAY_ATTENDANCE_TEST_ORGANIZATION";
+export const attendanceTestEmployeeCode = "ATTENDAY_ATTENDANCE_TEST_EMPLOYEE";
 export const attendanceTestAssignmentMarker =
-  "GAWEN_ATTENDANCE_TEST_FIXTURE";
+  "ATTENDAY_ATTENDANCE_TEST_FIXTURE";
 
 export async function resetAttendanceTestRecords(
   organizationId: string,

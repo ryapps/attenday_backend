@@ -9,10 +9,10 @@ import {
 } from "../src/modules/attendance/attendance-test-data.js";
 import { buildInterval } from "../src/modules/schedule/schedule.time.js";
 
-const organizationName = "GAWEN_ATTENDANCE_TEST_ORGANIZATION";
+const organizationName = "ATTENDAY_ATTENDANCE_TEST_ORGANIZATION";
 const employeeEmail = "attendance-test@example.test";
-const employeeCode = "GAWEN_ATTENDANCE_TEST_EMPLOYEE";
-const shiftName = "GAWEN_ATTENDANCE_TEST_SHIFT";
+const employeeCode = "ATTENDAY_ATTENDANCE_TEST_EMPLOYEE";
+const shiftName = "ATTENDAY_ATTENDANCE_TEST_SHIFT";
 
 function assertIsolatedDatabase() {
   if (env.APP_ENV === "production") {
@@ -109,7 +109,7 @@ async function create() {
       });
       const user = await transaction.user.create({
         data: {
-          name: "Gawen Attendance Test Employee",
+          name: "Attenday Attendance Test Employee",
           email: employeeEmail,
           passwordHash: await argon2.hash(password),
         },
@@ -120,7 +120,7 @@ async function create() {
           organizationId: organization.id,
           userId: user.id,
           employeeCode,
-          fullName: "Gawen Attendance Test Employee",
+          fullName: "Attenday Attendance Test Employee",
         },
         select: { id: true },
       });
